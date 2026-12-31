@@ -55,6 +55,22 @@ async function openImage(img){
 }
 imageDialog.querySelector('[data-image-zoom]').addEventListener('click',()=>setImageZoom(!imageDialog.classList.contains('is-zoomed')));
 imageDialog.querySelector('[data-image-fit]').addEventListener('click',()=>setImageZoom(false));
+let supportConfig;
+async function initSupportForm(){
+ const form=article.querySelector('[data-support-form]');if(!form)return;
+ const status=form.querySelector('[role="status"]'),fieldset=form.querySelector('fieldset');
+ form.addEventListener('submit',event=>{if(fieldset.disabled||!form.getAttribute('action'))event.preventDefault()});
+ try{
+  supportConfig??=fetch(new URL('ui/support-config.json',location.href),{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('Support configuration unavailable');return r.json()});
+  const config=await supportConfig;if(!form.isConnected)return;
+  const endpoint=new URL(config.endpoint);
+  if(endpoint.protocol!=='https:'||endpoint.username||endpoint.password||endpoint.hash||config.verified!==true||config.acceptsAttachments!==true||config.sendsAcknowledgements!==true)return;
+  form.action=endpoint.href;fieldset.disabled=false;
+  status.textContent='Complete the fields below. After submission, the connected support service should confirm receipt and send an email acknowledgement. Subaida replies within two business days.';
+  article.querySelector('[data-support-intro]').textContent='Use this form to request MORSIQ theme support. You can also use the email above. Do not include passwords or payment details.';
+ }catch{/* Keep the form disabled and the working email visible when not configured. */}
+}
+
 function route(){
  const version=++routeVersion,parts=location.hash.slice(1).split('/'),id=parts[0]||'introduction';
  const i=Math.max(0,chapters.findIndex(c=>c.id===id)),c=chapters[i],intro=c.id==='introduction';
@@ -80,6 +96,7 @@ function route(){
  for(const n of [i-1,i+1])if(chapters[n]){const a=document.createElement('a');a.href='#'+chapters[n].id;a.textContent=n<i?'← '+chapters[n].title:chapters[n].title+' →';pagination.append(a)}article.append(pagination);
  document.querySelectorAll('[data-chapter]').forEach(a=>{a.removeAttribute('aria-current');if(a.dataset.chapter===c.id){a.setAttribute('aria-current','page');a.closest('details').open=true}});
  document.title=c.title+' · MORSIQ Shopify documentation';document.querySelector('.sidebar').classList.remove('menu-open');document.querySelector('.mobile-menu').setAttribute('aria-expanded','false');document.body.classList.toggle('is-introduction',intro);
+ initSupportForm();
  const target=parts[1]&&[...article.querySelectorAll('[id]')].find(el=>el.id===parts[1]);if(target)jumpToTarget(target,false);else{window.scrollTo(0,0);scheduleToc()}
 }
 function highlight(text,q){const fragment=document.createDocumentFragment();if(!q){fragment.append(text);return fragment}let start=0,at=text.toLowerCase().indexOf(q.toLowerCase());while(at!==-1){fragment.append(text.slice(start,at));const m=document.createElement('mark');m.textContent=text.slice(at,at+q.length);fragment.append(m);start=at+q.length;at=text.toLowerCase().indexOf(q.toLowerCase(),start)}fragment.append(text.slice(start));return fragment}
