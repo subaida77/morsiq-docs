@@ -32,7 +32,7 @@ function searchEntries(c){
   const cells=[...row.cells],section=row.closest('details')?.querySelector('summary .section-label,summary span');
   const title=plain(cells[1]?.querySelector('b')||cells[1]||row);
   const help=cells[2].cloneNode(true);help.querySelectorAll('details').forEach(d=>d.remove());
-  entries.push({chapter:c.id,chapterTitle:c.title,title,target:row.id,context:[plain(section||row.closest('details').querySelector('summary')),plain(cells[0])].join(' → '),text:[title,plain(cells[0]),plain(help)].join(' ')});
+  entries.push({chapter:c.id,chapterTitle:c.title,title,target:row.id,scope:row.closest('[data-global-settings]')?'global':'section',context:row.closest('[data-global-settings]')?plain(cells[0]):[plain(section||row.closest('details').querySelector('summary')),plain(cells[0])].join(' → '),text:[title,plain(cells[0]),plain(help)].join(' ')});
  });
  return entries;
 }
@@ -45,16 +45,34 @@ window.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','PageUp','PageDo
 new ResizeObserver(scheduleToc).observe(article);
 let imageTrigger=null;
 imageDialog.addEventListener('close',()=>imageTrigger?.focus({preventScroll:true}));
-function setImageZoom(zoomed){imageDialog.classList.toggle('is-zoomed',zoomed);imageDialog.querySelector('[data-image-zoom]').setAttribute('aria-pressed',String(zoomed));largeImage.style.setProperty('--original-width',`${largeImage.naturalWidth||1900}px`);imageViewport.scrollTo(0,0)}
-async function openImage(img){
- imageTrigger=img.closest('.figure-open');
- largeImage.src=img.currentSrc||img.src;largeImage.alt=img.alt;
+let imageFitWidth=1,imageShownWidth=1,imageMaximumWidth=1,imageNaturalWidth=1,imageNaturalHeight=1;
+function imageFit(){
+ const style=getComputedStyle(imageViewport),width=imageViewport.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight),height=imageViewport.clientHeight-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom);
+ const naturalWidth=imageNaturalWidth,naturalHeight=imageNaturalHeight;
+ imageFitWidth=Math.max(1,Math.min(naturalWidth,width,height*naturalWidth/naturalHeight));
+ imageMaximumWidth=Math.max(imageFitWidth*1.5,Math.min(12000,Math.max(naturalWidth*2,imageFitWidth*4)));
+ setImageWidth(imageFitWidth);
+}
+function setImageWidth(width){
+ imageShownWidth=Math.max(imageFitWidth,Math.min(width,imageMaximumWidth));
+ largeImage.style.width=`${imageShownWidth}px`;
+ imageDialog.classList.toggle('is-zoomed',imageShownWidth>imageFitWidth+1);
+ imageDialog.querySelector('[data-image-zoom]').disabled=imageShownWidth>=imageMaximumWidth-1;
+ imageDialog.querySelector('[data-image-out]').disabled=imageShownWidth<=imageFitWidth+1;
+ imageViewport.scrollTo(0,0);
+}
+function openImage(img){
+ imageNaturalWidth=img.naturalWidth||img.width;imageNaturalHeight=img.naturalHeight||img.height;
+ imageTrigger=img.closest('.figure-open');largeImage.src=img.currentSrc||img.src;largeImage.alt=img.alt;
+ largeImage.width=img.naturalWidth;largeImage.height=img.naturalHeight;
  imageDialog.querySelector('[data-image-original]').href=largeImage.src;
  imageDialog.querySelector('.image-caption').textContent=img.closest('figure').querySelector('figcaption')?.textContent||img.alt;
- imageDialog.showModal();setImageZoom(false);await largeImage.decode().catch(()=>null);largeImage.style.setProperty('--original-width',`${largeImage.naturalWidth}px`);
+ imageDialog.showModal();imageFit();
 }
-imageDialog.querySelector('[data-image-zoom]').addEventListener('click',()=>setImageZoom(!imageDialog.classList.contains('is-zoomed')));
-imageDialog.querySelector('[data-image-fit]').addEventListener('click',()=>setImageZoom(false));
+imageDialog.querySelector('[data-image-zoom]').addEventListener('click',()=>setImageWidth(imageShownWidth<=imageFitWidth+1?Math.max(imageNaturalWidth,imageShownWidth*1.5):imageShownWidth*1.5));
+imageDialog.querySelector('[data-image-out]').addEventListener('click',()=>setImageWidth(imageShownWidth/1.5));
+imageDialog.querySelector('[data-image-fit]').addEventListener('click',imageFit);
+window.addEventListener('resize',()=>{if(imageDialog.open)imageFit()});
 let supportConfig;
 async function initSupportForm(){
  const form=article.querySelector('[data-support-form]');if(!form)return;
@@ -102,7 +120,7 @@ function route(){
 function highlight(text,q){const fragment=document.createDocumentFragment();if(!q){fragment.append(text);return fragment}let start=0,at=text.toLowerCase().indexOf(q.toLowerCase());while(at!==-1){fragment.append(text.slice(start,at));const m=document.createElement('mark');m.textContent=text.slice(at,at+q.length);fragment.append(m);start=at+q.length;at=text.toLowerCase().indexOf(q.toLowerCase(),start)}fragment.append(text.slice(start));return fragment}
 function find(){
  const q=search.value.trim(),needle=q.toLowerCase(),words=needle.split(/\s+/).filter(Boolean);results.replaceChildren();
- let found=words.length?index.filter(e=>words.every(w=>(e.title+' '+(e.context||'')+' '+e.text+' '+e.chapterTitle).toLowerCase().includes(w))).map(e=>({...e,score:e.title.toLowerCase()===needle?100:e.title.toLowerCase().includes(needle)?80:e.text.toLowerCase().includes(needle)?30:10})).sort((a,b)=>b.score-a.score):index.filter(e=>['installation','editor','builder','support'].includes(e.chapter)).slice(0,5);
+ let found=words.length?index.filter(e=>words.every(w=>(e.title+' '+(e.context||'')+' '+e.text+' '+e.chapterTitle).toLowerCase().includes(w))).map(e=>({...e,score:(e.title.toLowerCase()===needle?100:e.title.toLowerCase().includes(needle)?80:e.text.toLowerCase().includes(needle)?30:10)+(e.scope==='global'?8:0)})).sort((a,b)=>b.score-a.score):index.filter(e=>['installation','editor','builder','support'].includes(e.chapter)).slice(0,5);
  document.querySelector('.search-count').textContent=words.length?`${found.length} ${found.length===1?'result':'results'}${found.length>30?' · showing first 30':''}`:'Popular places to start';
  found.slice(0,30).forEach(e=>{
   const a=document.createElement('a');a.className='search-result';a.href='#'+e.chapter+'/'+e.target;const strong=document.createElement('strong');strong.append(highlight(e.title,q));a.append(strong);
