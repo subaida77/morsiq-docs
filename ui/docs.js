@@ -70,7 +70,7 @@ function route(){
  async function jumpToTarget(target,smooth){
   lockedHeading=headings.includes(target)?target:[...headings].reverse().find(h=>Boolean(h.compareDocumentPosition(target)&Node.DOCUMENT_POSITION_FOLLOWING));markHeading(lockedHeading);
   for(let p=target;p&&p!==article;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;
-  const preceding=[...article.querySelectorAll('img')].filter(img=>Boolean(img.compareDocumentPosition(target)&Node.DOCUMENT_POSITION_FOLLOWING));preceding.forEach(img=>img.loading='eager');await Promise.all(preceding.map(img=>img.decode().catch(()=>null)));if(version!==routeVersion)return;
+  const preceding=[...article.querySelectorAll('img')].filter(img=>Boolean(img.compareDocumentPosition(target)&Node.DOCUMENT_POSITION_FOLLOWING));preceding.forEach(img=>img.loading='eager');if(version!==routeVersion)return;
   target.scrollIntoView({behavior:smooth&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'instant',block:'start'});
   if(pendingSearch){pendingSearch=false;target.tabIndex=-1;target.focus({preventScroll:true});target.classList.add('search-hit');setTimeout(()=>target.classList.remove('search-hit'),3500)}scheduleToc();
  }
