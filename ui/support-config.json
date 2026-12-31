@@ -1,6 +1,8 @@
 {
+  "provider": "zoho",
   "endpoint": "",
-  "verified": false,
-  "acceptsAttachments": false,
+  "hostedUrl": "https://forms.zohopublic.in/subaida1/form/MORSIQthemesupport/formperma/V42cktVc9SHjnhkYK9KKURVfQd9aFLyDD8cvNkVBNX4",
+  "verified": true,
+  "acceptsAttachments": true,
   "sendsAcknowledgements": false
 }

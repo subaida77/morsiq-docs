@@ -81,6 +81,25 @@ async function initSupportForm(){
  try{
   supportConfig??=fetch(new URL('ui/support-config.json',location.href),{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('Support configuration unavailable');return r.json()});
   const config=await supportConfig;if(!form.isConnected)return;
+  if(config.provider==='zoho'){
+   const hosted=new URL(config.hostedUrl);
+   if(hosted.protocol!=='https:'||hosted.hostname!=='forms.zohopublic.in'||hosted.username||hosted.password||hosted.hash||!hosted.pathname.includes('/formperma/')||config.verified!==true||config.acceptsAttachments!==true)return;
+   const panel=document.createElement('div');panel.className='support-form';
+   const message=document.createElement('p');message.textContent='Submit your request and optional screenshot securely through Zoho Forms. Subaida replies within two business days. After submitting, Zoho shows an on-screen receipt. This free setup does not send an automatic confirmation email.';
+   const link=document.createElement('a');link.href=hosted.href;link.className='support-open';link.textContent='Open the support request form';
+   panel.append(message,link);form.replaceWith(panel);
+   article.querySelector('[data-support-intro]').textContent='Use the support form below, or email Subaida. Do not include passwords or payment details.';
+   return;
+  }
+  if(config.provider==='formsubmit'){
+   form.querySelector('[name="subject"]').name='_subject';
+   const hidden=(name,value)=>{const input=document.createElement('input');input.type='hidden';input.name=name;input.value=value;form.append(input)};
+   hidden('_template','table');hidden('_autoresponse',config.autoresponse||'Thank you for contacting MORSIQ support. Subaida replies within two business days.');
+   const attachment=form.querySelector('[type="file"]');
+   attachment.addEventListener('change',()=>attachment.setCustomValidity(attachment.files[0]?.size>5000000?'Choose an image no larger than 5 MB.':''));
+   const help=form.querySelector('#support-file-help');help.textContent='PNG, JPEG or WebP, up to 5 MB. Remove passwords, payment details and private information.';
+   const processor=document.createElement('p');processor.className='field-help';processor.textContent='When enabled, requests and screenshots are processed by FormSubmit and delivered to Subaida’s support inbox.';form.append(processor);
+  }
   const endpoint=new URL(config.endpoint);
   if(endpoint.protocol!=='https:'||endpoint.username||endpoint.password||endpoint.hash||config.verified!==true||config.acceptsAttachments!==true||config.sendsAcknowledgements!==true)return;
   form.action=endpoint.href;fieldset.disabled=false;
